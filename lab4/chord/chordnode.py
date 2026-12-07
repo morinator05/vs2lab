@@ -149,12 +149,20 @@ class ChordNode:
                 break
 
             if request[0] == constChord.LOOKUP_REQ:  # A lookup request
+                key = int(request[1])
+                origin = request[2] if len(request) > 2 else sender
                 self.logger.info("Node {:04n} received LOOKUP {:04n} from {:04n}."
-                                 .format(self.node_id, int(request[1]), int(sender)))
+                                 .format(self.node_id, key, int(sender)))
 
-                # look up and return local successor
-                next_id: int = self.local_successor_node(request[1])
-                self.channel.send_to([sender], (constChord.LOOKUP_REP, next_id))
+                next_id: int = self.local_successor_node(key)
+                if next_id == self.node_id:
+                    self.logger.info("Node {:04n} is responsible for {:04n}, replying to {:04n}."
+                                     .format(self.node_id, key, int(origin)))
+                    self.channel.send_to([origin], (constChord.LOOKUP_REP, next_id))
+                else:
+                    self.logger.info("Node {:04n} forwards LOOKUP {:04n} to {:04n}."
+                                     .format(self.node_id, key, next_id))
+                    self.channel.send_to([str(next_id)], (constChord.LOOKUP_REQ, key, origin))
 
                 # Finally do a sanity check
                 if not self.channel.exists(next_id):  # probe for existence

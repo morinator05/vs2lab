@@ -8,6 +8,7 @@ Chord Application
 """
 
 import logging
+import random
 import sys
 import multiprocessing as mp
 
@@ -29,7 +30,19 @@ class DummyChordClient:
         self.channel.bind(self.node_id)
 
     def run(self):
-        print("Implement me pls...")
+        nodes = sorted(int(node) for node in self.channel.subgroup('node'))
+        key = random.randint(0, self.channel.MAXPROC - 1)
+        start_node = random.choice(nodes)
+        expected = next((node for node in nodes if node >= key), nodes[0])
+
+        print("Client {:04n}: LOOKUP {:04n} starting at node {:04n}"
+              .format(int(self.node_id), key, start_node))
+        self.channel.send_to([str(start_node)], (constChord.LOOKUP_REQ, key))
+
+        sender, reply = self.channel.receive_from_any()
+        print("Client {:04n}: succ({:04n}) = {:04n} (answered by {:04n}, expected {:04n})"
+              .format(int(self.node_id), key, reply[1], int(sender), expected))
+
         self.channel.send_to(  # a final multicast
             {i.decode() for i in list(self.channel.channel.smembers('node'))},
             constChord.STOP)
